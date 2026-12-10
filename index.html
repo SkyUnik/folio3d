@@ -675,13 +675,24 @@ body.ui-zen-hidden #reader-2d-bar{
 }
 #btn-pip-hide svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #webcam-pip.is-collapsed #btn-pip-hide,
-#webcam-pip.is-collapsed #btn-focus-gesture{opacity:0;pointer-events:none}
-#btn-focus-gesture{
-  position:absolute;right:7px;bottom:6px;height:20px;padding:0 7px;border-radius:999px;
-  background:rgba(0,0,0,.52);color:rgba(255,255,255,.92);font-size:9px;font-weight:650;letter-spacing:.04em;
-  display:none;align-items:center;gap:4px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+#webcam-pip.is-collapsed #btn-gesture-arm{opacity:0;pointer-events:none}
+#btn-gesture-arm{
+  position:absolute;right:7px;bottom:6px;height:20px;padding:0 8px 0 6px;border-radius:999px;
+  background:rgba(0,0,0,.56);color:rgba(255,255,255,.92);font-size:9px;font-weight:650;letter-spacing:.04em;
+  display:none;align-items:center;gap:5px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
 }
-#webcam-pip.has-hands #btn-focus-gesture{display:inline-flex}
+#webcam-pip.has-hands #btn-gesture-arm{display:inline-flex}
+#btn-gesture-arm .arm-dot,#gesture-arm-light .arm-dot{width:7px;height:7px;border-radius:50%;background:#8a8f98;box-shadow:none;transition:background .2s, box-shadow .2s}
+#btn-gesture-arm.is-armed .arm-dot,#gesture-arm-light.is-armed .arm-dot{background:#4ade80;box-shadow:0 0 8px #4ade80}
+#btn-gesture-arm.is-armed{color:#d9ffe6}
+#gesture-arm-light{
+  position:fixed;z-index:30;left:calc(14px + var(--sal, 0px));bottom:calc(14px + var(--sab, 0px));
+  height:24px;padding:0 10px 0 8px;border-radius:999px;font-size:10px;font-weight:650;letter-spacing:.03em;color:var(--ink);
+  display:none;align-items:center;gap:6px;opacity:.82;pointer-events:none;
+}
+#gesture-arm-light.is-open{display:inline-flex}
+body.ui-zen-hidden #gesture-arm-light{display:none !important}
+#spatial-pointer.is-disarmed{opacity:.38;filter:grayscale(1)}
 
 /* ===== Seamless 2D Fast Reader Overlay ===== */
 #reader-2d{
@@ -985,8 +996,11 @@ body.theme-charcoal #reader-2d-text ::selection{
   <button id="btn-pip-collapse" type="button" aria-label="Collapse camera preview">
     <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
   </button>
-  <button id="btn-focus-gesture" type="button" title="Switch hand focus gesture">Focus: Both</button>
+  <button id="btn-gesture-arm" type="button" aria-pressed="false" title="Gestures work only when armed. Hold an open palm for 1 s, or click here."><span class="arm-dot"></span><span class="arm-text">Hold palm to arm</span></button>
 </aside>
+
+<!-- Gesture armed light (shown when the camera preview is hidden) -->
+<div id="gesture-arm-light" class="glass" aria-live="polite"><span class="arm-dot"></span><span class="arm-text">Gestures off: hold palm</span></div>
 
 <!-- Eyelid charge indicator -->
 <div id="eyelid-charge" class="glass" aria-live="polite">
@@ -1454,15 +1468,15 @@ body.theme-charcoal #reader-2d-text ::selection{
       ['Mouse and Trackpad', '#c2762b', [['Scroll', 'Glide through pages'], ['Drag', 'Orbit the camera, or pan when zoomed'], ['Click', 'Focus the page under the cursor'], ['Double click', 'Toggle focus zoom']]],
       ['Keyboard', '#4f7a5a', [['Left / Right', 'Turn pages (also J and K)'], ['1 2 3 4', 'Ribbon, Focus, Helix, Desk'], ['C', 'Curved or flat pages'], ['F', 'Cycle paper filters'], ['W', 'Toggle 3D word lift'], ['H', 'Lock the HUD'], ['Space', 'Toggle focus zoom']]],
       ['Touch', '#3f6d9a', [['Swipe', 'Fly between pages with inertia'], ['Pinch', 'Zoom in Focus Stage'], ['Tap', 'Focus a page or wake the HUD'], ['Tilt', 'Parallax with device motion']]],
-      ['Hands', '#9a4f6a', [['Index tip', 'Glowing pointer follows your finger'], ['Pinch', 'Click, or drag to fly through pages'], ['Open palm', 'Hold to recenter the camera']]],
+      ['Hands', '#9a4f6a', [['Open palm', 'Hold 1 s to arm gestures (green light)'], ['Index tip', 'Glowing pointer follows your finger'], ['Pinch', 'Click, or drag to fly through pages'], ['Temple tap', 'Hold finger at temple to toggle 2D Reader'], ['Palm again', 'Hold 1.5 s to recenter. Idle 8 s disarms']]],
       ['Eyes', '#7a5a9a', [['Right wink', 'Next page'], ['Left wink', 'Previous page'], ['Long blink', 'Toggle Focus Stage and Ribbon']]]
     ];
-    let y = 128;
+    let y = 124;
     sections.forEach(([title, col, rows]) => {
       ctx.fillStyle = col; ctx.fillRect(48, y - 10, 9, 9);
       pen.text(title.toUpperCase(), 64, y, 10.5, { family: SANS, weight: 700, color: col });
       ctx.strokeStyle = '#e4dccd'; ctx.lineWidth = 0.8; seg(ctx, 48, y + 8, W - 48, y + 8);
-      y += 30;
+      y += 27;
       rows.forEach(([key, desc]) => {
         const id = pen.newLine();
         ctx.font = pen.fontOf(9.5, { weight: 700, family: SANS });
@@ -1472,9 +1486,9 @@ body.theme-charcoal #reader-2d-text ::selection{
         ctx.fillStyle = '#d8cfbf'; ctx.fillRect(51, y + 5, kw - 6, 1.5);
         pen.text(key, 55, y, 9.5, { family: SANS, weight: 700, color: '#3a2f25', lineId: id });
         pen.text(desc, 160, y, 10.5, { family: SANS, color: '#4a4238', lineId: id });
-        y += 25;
+        y += 21;
       });
-      y += 12;
+      y += 9;
     });
     pen.text('Folio3D  |  6', W / 2, 826, 8.5, { family: SANS, align: 'center', color: '#9a8d7c' });
   }
@@ -1958,7 +1972,7 @@ body.theme-charcoal #reader-2d-text ::selection{
   /* ------------------------------------------------------------------ */
   /* Camera + loop                                                       */
   /* ------------------------------------------------------------------ */
-  var S = { hands: false, eyes: false, showPreview: true, focusGestureMode: 'both',
+  var S = { hands: false, eyes: false, showPreview: true, armed: false,
             eyeOccludedUntil: 0, faceAnchor: null, faceAnchorLoading: false,
             gen: { hand: 0, face: 0 }, det: { hand: null, face: null },
             stream: null, raf: 0, busy: false };
@@ -1983,9 +1997,24 @@ body.theme-charcoal #reader-2d-text ::selection{
     pip.style.display = active ? '' : 'none';
     var lbl = pip.querySelector('.pip-label');
     if (lbl) lbl.textContent = (S.hands && S.eyes) ? 'Hands + Eyes' : (S.hands ? 'Hands' : (S.eyes ? 'Eyes' : 'Tracking'));
-    var fg = $('btn-focus-gesture');
-    if (fg) fg.textContent = S.focusGestureMode === 'temple' ? 'Focus: Temple' : (S.focusGestureMode === 'monocle' ? 'Focus: Monocle' : 'Focus: Both');
+    syncArm();
     if (!active) { var c = $('gesture-overlay'); if (c && c.getContext) c.getContext('2d').clearRect(0, 0, c.width, c.height); }
+  }
+  function syncArm() {
+    var on = !!(S.hands && S.armed);
+    var b = $('btn-gesture-arm');
+    if (b) {
+      b.classList.toggle('is-armed', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var t = b.querySelector('.arm-text'); if (t) t.textContent = on ? 'Armed' : 'Hold palm to arm';
+    }
+    var l = $('gesture-arm-light');
+    if (l) {
+      l.classList.toggle('is-open', !!S.hands && !S.showPreview);
+      l.classList.toggle('is-armed', on);
+      var lt = l.querySelector('.arm-text'); if (lt) lt.textContent = on ? 'Gestures armed' : 'Gestures off: hold palm';
+    }
+    document.body.classList.toggle('gestures-armed', on);
   }
   function broadcast() {
     var map = { 'btn-hands': S.hands, 'btn-eyes': S.eyes, 'btn-cam-preview': S.showPreview };
@@ -1994,7 +2023,7 @@ body.theme-charcoal #reader-2d-text ::selection{
     });
     var ec = $('eyelid-charge'); if (ec) ec.classList.toggle('is-open', !!S.eyes);
     syncPip();
-    try { window.dispatchEvent(new CustomEvent('folio:gestures', { detail: { hands: S.hands, eyes: S.eyes, preview: S.showPreview, focusMode: S.focusGestureMode } })); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent('folio:gestures', { detail: { hands: S.hands, eyes: S.eyes, preview: S.showPreview, armed: S.armed } })); } catch (e) {}
   }
   function openCamera() {
     if (S.stream) return Promise.resolve(S.stream);
@@ -2028,7 +2057,8 @@ body.theme-charcoal #reader-2d-text ::selection{
     var le = { x: (lm[33].x + lm[133].x) * 0.5, y: (lm[159].y + lm[145].y) * 0.5 };
     var re = { x: (lm[362].x + lm[263].x) * 0.5, y: (lm[386].y + lm[374].y) * 0.5 };
     var fw = Math.max(0.08, dist(lt, rt));
-    S.faceAnchor = { leftTemple: lt, rightTemple: rt, leftEye: le, rightEye: re, faceW: fw, ts: now() };
+    var mouth = { x: (lm[13].x + lm[14].x) * 0.5, y: (lm[13].y + lm[14].y) * 0.5 };
+    S.faceAnchor = { leftTemple: lt, rightTemple: rt, leftEye: le, rightEye: re, nose: lm[1], mouth: mouth, chin: lm[152], faceW: fw, ts: now() };
   }
   function ensureFaceAnchorForHands() {
     if (S.det.face || S.faceAnchorLoading) return;
@@ -2076,7 +2106,7 @@ body.theme-charcoal #reader-2d-text ::selection{
       if (kind === 'hand') ensureFaceAnchorForHands();
       if (!S.raf) S.raf = requestAnimationFrame(loop);
       syncPip();
-      toast(kind === 'hand' ? 'Hands on: pinch to click/drag, two-hand pinch-spread to zoom, temple tap or eye monocle to toggle 2D Reader.'
+      toast(kind === 'hand' ? 'Hands on. Hold an open palm for 1 s to arm. Then pinch to click or drag, pinch with two hands to zoom, or hold a finger at your temple to toggle 2D Reader.'
                             : 'Eyes on: right wink next, left wink previous, long blink focus.');
       return true;
     }).catch(function (err) {
@@ -2102,16 +2132,33 @@ body.theme-charcoal #reader-2d-text ::selection{
     var fx = new OneEuroFilter(1.2, 0.02, 1.0), fy = new OneEuroFilter(1.2, 0.02, 1.0);
     var zdFilter = new OneEuroFilter(1.0, 0.015, 1.0);
     var px = 0, py = 0, pinching = false, pinchStart = null, lastX = 0, lastY = 0, grabbing = false;
-    var palmSince = 0, palmCooldown = 0, lostFrames = 0;
-    var templeSince = 0, templeCooldown = 0, monocleSince = 0, monocleCooldown = 0;
+    var palmSince = 0, palmCooldown = 0, palmLatch = false, palmRef = null, lostFrames = 0;
+    var templeSince = 0, templeCooldown = 0, templeRef = null;
+    var pinchCandSince = 0, lastActive = 0;
     var twoHandActive = false, prevZoomDist = 0;
     var PINCH_ON = 0.33, PINCH_OFF = 0.5;
+    var ARM_HOLD = 1000, ARM_IDLE = 8000, RECENTER_HOLD = 1500, TEMPLE_HOLD = 750, PINCH_STABLE = 150;
 
+    function setArmed(on, why) {
+      on = !!on;
+      if (on === S.armed) return;
+      S.armed = on;
+      lastActive = now();
+      palmSince = 0; palmRef = null; palmLatch = on; pinchCandSince = 0; templeSince = 0; templeRef = null;
+      if (!on) { if (pinching) release(false); twoHandActive = false; prevZoomDist = 0; }
+      syncArm();
+      if (why === 'silent') return;
+      Audio.playPinchClick();
+      if (on) toast('Gestures armed.');
+      else toast(why === 'idle' ? 'Gestures disarmed after 8 s with no gesture. Hold an open palm for 1 s to arm.' : 'Gestures disarmed. Hold an open palm for 1 s to arm.');
+    }
+    function touch() { lastActive = now(); }
     function pointerEl(active, pinch) {
       var el = $('spatial-pointer'); if (!el) return;
       el.style.pointerEvents = 'none';
       el.classList.toggle('active', active); el.classList.toggle('is-visible', active);
       el.classList.toggle('pinching', !!pinch); el.classList.toggle('is-pinched', !!pinch);
+      el.classList.toggle('is-disarmed', !S.armed);
       if (active) el.style.transform = 'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,0)';
     }
     function drawHandsOverlay(hands, pinchFlags, extras) {
@@ -2124,8 +2171,8 @@ body.theme-charcoal #reader-2d-text ::selection{
           for (var i = 0; i < lm.length; i++) {
             var tip = i === 4 || i === 8 || i === 12 || i === 16 || i === 20;
             g.beginPath();
-            g.fillStyle = (i === 4 || i === 8) ? (p ? '#ffd27a' : '#f5efe6') : 'rgba(217,165,91,0.75)';
-            g.shadowColor = '#d9a55b'; g.shadowBlur = tip ? 8 : 0;
+            g.fillStyle = !S.armed ? 'rgba(200,200,200,0.55)' : ((i === 4 || i === 8) ? (p ? '#ffd27a' : '#f5efe6') : 'rgba(217,165,91,0.75)');
+            g.shadowColor = '#d9a55b'; g.shadowBlur = (tip && S.armed) ? 8 : 0;
             g.arc((1 - lm[i].x) * c.width, lm[i].y * c.height, tip ? 3.2 : 2, 0, Math.PI * 2); g.fill();
           }
         }
@@ -2140,15 +2187,17 @@ body.theme-charcoal #reader-2d-text ::selection{
       if (extras && extras.ring) {
         var r = extras.ring;
         g.save();
-        g.strokeStyle = r.color; g.lineWidth = 2.6; g.shadowColor = r.color; g.shadowBlur = 10;
-        g.beginPath(); g.arc((1 - r.x) * c.width, r.y * c.height, 8 + 10 * r.prog, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * r.prog); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 2.6;
+        g.beginPath(); g.arc((1 - r.x) * c.width, r.y * c.height, 18, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = r.color; g.shadowColor = r.color; g.shadowBlur = 10;
+        g.beginPath(); g.arc((1 - r.x) * c.width, r.y * c.height, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * r.prog); g.stroke();
         g.restore();
       }
     }
     function isOpenPalm(lm, scale) {
       var tips = [8, 12, 16, 20], pips = [6, 10, 14, 18];
       for (var i = 0; i < 4; i++) { if (dist(lm[tips[i]], lm[0]) < dist(lm[pips[i]], lm[0]) * 1.15) return false; }
-      return dist(lm[4], lm[17]) > scale * 0.9;
+      return dist(lm[4], lm[17]) > scale * 0.9 && dist(lm[4], lm[8]) > scale * 0.6;
     }
     function isIndexPointing(lm) {
       var idxOut = dist(lm[8], lm[0]) > dist(lm[6], lm[0]) * 1.15;
@@ -2156,10 +2205,17 @@ body.theme-charcoal #reader-2d-text ::selection{
       var pinkyCurled = dist(lm[20], lm[0]) < dist(lm[18], lm[0]) * 1.18;
       return idxOut && (ringCurled || pinkyCurled);
     }
-    function isMonocleRing(lm, scale) {
-      var closed = dist(lm[4], lm[8]) < scale * 0.36;
-      var notFist = dist(lm[12], lm[0]) > dist(lm[10], lm[0]) * 1.05 || dist(lm[16], lm[0]) > dist(lm[14], lm[0]) * 1.05;
-      return closed && notFist;
+    // Face zone: nose, mouth and chin. A pinch that starts here is ignored (scratching, eating, resting the chin).
+    function inFaceZone(p, fa) {
+      if (!fa || !fa.nose || !fa.chin) return false;
+      var w = fa.faceW;
+      return Math.abs(p.x - fa.nose.x) < w * 0.42 && p.y > fa.nose.y - w * 0.22 && p.y < fa.chin.y + w * 0.3;
+    }
+    // Open palm hold with a still hand. Returns progress 0..1, or -1 when not holding.
+    function palmHold(lm, scale, ms, need) {
+      var c = lm[9];
+      if (!palmSince || !palmRef || dist(c, palmRef) > scale * 0.45) { palmSince = ms; palmRef = { x: c.x, y: c.y }; }
+      return clamp((ms - palmSince) / need, 0, 1);
     }
     function hudTarget(x, y) {
       var el = document.elementFromPoint(x, y);
@@ -2167,34 +2223,58 @@ body.theme-charcoal #reader-2d-text ::selection{
       var t = el.closest ? el.closest('button, [role="button"], a[href], label, select, input, .hud-btn') : null;
       if (!t || t.disabled) return null;
       var pip = $('webcam-pip');
-      if (pip && pip.contains(t) && t.id !== 'btn-pip-collapse' && t.id !== 'btn-pip-hide' && t.id !== 'btn-focus-gesture') return null;
+      if (pip && pip.contains(t) && t.id !== 'btn-pip-collapse' && t.id !== 'btn-pip-hide' && t.id !== 'btn-gesture-arm') return null;
       return t;
+    }
+    function updatePointer(lm, t) {
+      var W = window.innerWidth, H = window.innerHeight;
+      var nx = clamp(((1 - lm[8].x) - 0.15) / 0.7, 0, 1), ny = clamp((lm[8].y - 0.12) / 0.7, 0, 1);
+      px = fx.filter(nx * W, t); py = fy.filter(ny * H, t);
     }
     function onResult(res) {
       if (!S.hands) return;
+      var ms = now(), t = ms / 1000;
+      if (S.armed && ms - lastActive > ARM_IDLE && !pinching && !twoHandActive) setArmed(false, 'idle');
       var hands = (res && res.hands && res.hands.length) ? res.hands : (res && res.lm ? [res.lm] : []);
       if (!hands.length || hands[0].length < 21) {
-        twoHandActive = false; prevZoomDist = 0; templeSince = 0; monocleSince = 0;
+        twoHandActive = false; prevZoomDist = 0; templeSince = 0; templeRef = null; pinchCandSince = 0;
         if (++lostFrames > 8) { if (pinching) release(false); pointerEl(false); eng('setSpatialPointer', px, py, { active: false, pinching: false, source: 'hand' }); }
-        palmSince = 0; return;
+        palmSince = 0; palmRef = null; palmLatch = false; return;
       }
       lostFrames = 0;
-      var t = now() / 1000, ms = now(), W = window.innerWidth, H = window.innerHeight;
       var scales = hands.map(function (h) { return Math.max(1e-3, dist(h[0], h[9])); });
       var prs = hands.map(function (h, idx) { return dist(h[4], h[8]) / scales[idx]; });
       var pFlags = prs.map(function (pr) { return pr < PINCH_ON; });
       var extras = {};
+      var lm = hands[0], scale = scales[0], pr = prs[0];
+      var fa = S.faceAnchor, freshFace = fa && (ms - fa.ts < 1800) ? fa : null;
+
+      // Disarmed: track the hand, but only an open palm hold can arm.
+      if (!S.armed) {
+        updatePointer(lm, t);
+        if (isOpenPalm(lm, scale)) {
+          var pa = palmHold(lm, scale, ms, ARM_HOLD);
+          extras.ring = { x: lm[9].x, y: lm[9].y, prog: pa, color: '#6ee7a8' };
+          if (pa >= 1) setArmed(true);
+        } else { palmSince = 0; palmRef = null; }
+        drawHandsOverlay(hands, [false, false], extras);
+        pointerEl(true, false);
+        eng('setSpatialPointer', px, py, { active: false, pinching: false, source: 'hand' });
+        return;
+      }
 
       // Two-Hand Pinch & Spread Zoom ONLY (visionOS style)
-      if (hands.length >= 2 && prs[0] < PINCH_OFF && prs[1] < PINCH_OFF && (twoHandActive || (prs[0] < PINCH_ON && prs[1] < PINCH_ON))) {
+      var mid0 = { x: (hands[0][4].x + hands[0][8].x) * 0.5, y: (hands[0][4].y + hands[0][8].y) * 0.5 };
+      var mid1 = hands.length >= 2 ? { x: (hands[1][4].x + hands[1][8].x) * 0.5, y: (hands[1][4].y + hands[1][8].y) * 0.5 } : null;
+      if (hands.length >= 2 && prs[0] < PINCH_OFF && prs[1] < PINCH_OFF &&
+          (twoHandActive || (prs[0] < PINCH_ON && prs[1] < PINCH_ON && !inFaceZone(mid0, freshFace) && !inFaceZone(mid1, freshFace)))) {
         if (!twoHandActive) {
           twoHandActive = true;
           if (pinching) release(false);
-          zdFilter.reset(); prevZoomDist = 0;
+          zdFilter.reset(); prevZoomDist = 0; pinchCandSince = 0;
         }
-        var c0 = { x: (hands[0][4].x + hands[0][8].x) * 0.5, y: (hands[0][4].y + hands[0][8].y) * 0.5 };
-        var c1 = { x: (hands[1][4].x + hands[1][8].x) * 0.5, y: (hands[1][4].y + hands[1][8].y) * 0.5 };
-        var rawD = Math.hypot(c0.x - c1.x, c0.y - c1.y);
+        touch();
+        var rawD = Math.hypot(mid0.x - mid1.x, mid0.y - mid1.y);
         var smD = zdFilter.filter(rawD, t);
         if (prevZoomDist > 0.025) {
           var ratio = smD / prevZoomDist;
@@ -2203,7 +2283,7 @@ body.theme-charcoal #reader-2d-text ::selection{
           }
         }
         prevZoomDist = smD;
-        extras.beam = { a: c0, b: c1 };
+        extras.beam = { a: mid0, b: mid1 };
         pointerEl(false);
         drawHandsOverlay(hands, [true, true], extras);
         return;
@@ -2211,79 +2291,55 @@ body.theme-charcoal #reader-2d-text ::selection{
         twoHandActive = false; prevZoomDist = 0;
       }
 
-      // Head-anchored Focus Gestures (Temple Tap & Eye Monocle Ring)
-      var lm = hands[0], scale = scales[0], pr = prs[0];
-      var fa = S.faceAnchor, freshFace = fa && (ms - fa.ts < 1800);
-      var focusConsumed = false;
-
-      // Check Temple Tap (CHI '14 Hand-to-Face)
-      if ((S.focusGestureMode === 'both' || S.focusGestureMode === 'temple') && freshFace && isIndexPointing(lm)) {
+      // Temple Tap (CHI '14 Hand-to-Face): index held still at the temple until the ring is full.
+      if (freshFace && !pinching && isIndexPointing(lm)) {
         var tip = lm[8];
         var dLT = dist(tip, fa.leftTemple), dRT = dist(tip, fa.rightTemple);
-        var nearT = Math.min(dLT, dRT) < fa.faceW * 0.28;
-        if (nearT) {
+        if (Math.min(dLT, dRT) < fa.faceW * 0.26) {
           var anchor = dLT <= dRT ? fa.leftTemple : fa.rightTemple;
-          if (!templeSince) templeSince = ms;
-          var progT = clamp((ms - templeSince) / 260, 0, 1);
+          if (!templeSince || !templeRef || dist(tip, templeRef) > fa.faceW * 0.12) { templeSince = ms; templeRef = { x: tip.x, y: tip.y }; }
+          var progT = clamp((ms - templeSince) / TEMPLE_HOLD, 0, 1);
           extras.ring = { x: anchor.x, y: anchor.y, prog: progT, color: '#f5b85a' };
-          focusConsumed = true;
-          if (ms - templeSince >= 260 && ms > templeCooldown) {
-            templeCooldown = ms + 1200; templeSince = 0;
-            if (pinching) release(false);
+          touch();
+          if (progT >= 1 && ms > templeCooldown) {
+            templeCooldown = ms + 1500; templeSince = 0; templeRef = null;
             eng('toggleReader2D'); Audio.playPinchClick();
           }
-        } else templeSince = 0;
-      } else templeSince = 0;
-
-      // Check Eye Monocle / Peephole Ring (CHI '22 Hand Interfaces)
-      if (!focusConsumed && (S.focusGestureMode === 'both' || S.focusGestureMode === 'monocle') && isMonocleRing(lm, scale)) {
-        var rc = { x: (lm[4].x + lm[8].x) * 0.5, y: (lm[4].y + lm[8].y) * 0.5 };
-        var nearEye = false;
-        if (freshFace) {
-          nearEye = Math.min(dist(rc, fa.leftEye), dist(rc, fa.rightEye)) < fa.faceW * 0.46;
-        } else {
-          nearEye = rc.y < 0.48 && rc.x > 0.25 && rc.x < 0.75;
+          pinchCandSince = 0;
+          pointerEl(false);
+          drawHandsOverlay(hands, pFlags, extras);
+          return;
         }
-        if (nearEye) {
-          S.eyeOccludedUntil = ms + 500;
-          if (!monocleSince) monocleSince = ms;
-          var progM = clamp((ms - monocleSince) / 340, 0, 1);
-          extras.ring = { x: rc.x, y: rc.y, prog: progM, color: '#6ee7ff' };
-          focusConsumed = true;
-          if (ms - monocleSince >= 340 && ms > monocleCooldown) {
-            monocleCooldown = ms + 1300; monocleSince = 0;
-            if (pinching) release(false);
-            eng('toggleReader2D'); Audio.playPinchClick();
-          }
-        } else monocleSince = 0;
-      } else monocleSince = 0;
-
-      if (focusConsumed) {
-        pointerEl(false);
-        drawHandsOverlay(hands, pFlags, extras);
-        return;
       }
+      templeSince = 0; templeRef = null;
 
-      // Single-hand spatial pointer + pinch click/drag + open palm recenter
-      var nx = clamp(((1 - lm[8].x) - 0.15) / 0.7, 0, 1), ny = clamp((lm[8].y - 0.12) / 0.7, 0, 1);
-      px = fx.filter(nx * W, t); py = fy.filter(ny * H, t);
-      if (!pinching && pr < PINCH_ON) press();
-      else if (pinching && pr > PINCH_OFF) release(true);
+      // Single-hand spatial pointer + stable pinch click/drag + open palm recenter
+      updatePointer(lm, t);
+      if (!pinching) {
+        if (pr < PINCH_ON && !inFaceZone(mid0, freshFace)) {
+          if (!pinchCandSince) pinchCandSince = ms;
+          if (ms - pinchCandSince >= PINCH_STABLE) { pinchCandSince = 0; press(); }
+        } else pinchCandSince = 0;
+      } else if (pr > PINCH_OFF) release(true);
+      if (pinching) touch();
       if (pinching && grabbing) { eng('nudgeScroll', px - lastX, py - lastY); }
       lastX = px; lastY = py;
+      var palmOpen = !pinching && isOpenPalm(lm, scale);
+      if (!palmOpen) palmLatch = false;
+      if (palmOpen && !palmLatch) {
+        var pg = palmHold(lm, scale, ms, RECENTER_HOLD);
+        if (pg > 0.15) extras.ring = { x: lm[9].x, y: lm[9].y, prog: pg, color: '#9fc3ff' };
+        if (pg >= 1 && ms > palmCooldown) {
+          palmCooldown = ms + 1500; palmSince = 0; palmRef = null; palmLatch = true; touch();
+          eng('recenter'); eng('wakeHud'); Audio.playPinchClick(); toast('Recentered view.');
+        }
+      } else { palmSince = 0; palmRef = null; }
       drawHandsOverlay(hands, [pinching, pFlags[1] || false], extras);
       pointerEl(true, pinching);
       eng('setSpatialPointer', px, py, { active: true, pinching: pinching, click: false, source: 'hand' });
-      if (!pinching && isOpenPalm(lm, scale)) {
-        if (!palmSince) palmSince = ms;
-        if (ms - palmSince >= 650 && ms > palmCooldown) {
-          palmCooldown = ms + 1500; palmSince = 0;
-          eng('recenter'); eng('wakeHud'); Audio.playPinchClick(); toast('Recentered view.');
-        }
-      } else palmSince = 0;
     }
     function press() {
-      pinching = true; pinchStart = { x: px, y: py, t: now() }; lastX = px; lastY = py;
+      pinching = true; pinchStart = { x: px, y: py, t: now() }; lastX = px; lastY = py; touch();
       var target = hudTarget(px, py);
       Audio.playPinchClick();
       eng('wakeHud');
@@ -2301,12 +2357,13 @@ body.theme-charcoal #reader-2d-text ::selection{
     }
     function reset() {
       if (pinching) release(false);
-      twoHandActive = false; prevZoomDist = 0; templeSince = 0; monocleSince = 0;
-      fx.reset(); fy.reset(); zdFilter.reset(); palmSince = 0; lostFrames = 0;
+      twoHandActive = false; prevZoomDist = 0; templeSince = 0; templeRef = null; pinchCandSince = 0;
+      fx.reset(); fy.reset(); zdFilter.reset(); palmSince = 0; palmRef = null; palmLatch = false; lostFrames = 0;
+      setArmed(false, 'silent');
       pointerEl(false);
       eng('setSpatialPointer', px, py, { active: false, pinching: false, click: false, source: 'hand' });
     }
-    return { onResult: onResult, reset: reset };
+    return { onResult: onResult, reset: reset, setArmed: setArmed };
   })();
 
   /* ------------------------------------------------------------------ */
@@ -2427,14 +2484,12 @@ body.theme-charcoal #reader-2d-text ::selection{
         toast('Camera preview hidden (tracking still active).');
       });
     }
-    var fgBtn = $('btn-focus-gesture');
-    if (fgBtn && !fgBtn.__folioBound) {
-      fgBtn.__folioBound = true;
-      fgBtn.addEventListener('click', function (e) {
+    var armBtn = $('btn-gesture-arm');
+    if (armBtn && !armBtn.__folioBound) {
+      armBtn.__folioBound = true;
+      armBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var order = ['both', 'temple', 'monocle'];
-        var next = order[(order.indexOf(S.focusGestureMode) + 1) % order.length];
-        window.FolioGestures.setFocusGestureMode(next);
+        if (S.hands) Hand.setArmed(!S.armed);
       });
     }
   }
@@ -2465,14 +2520,8 @@ body.theme-charcoal #reader-2d-text ::selection{
       broadcast();
       return S.showPreview;
     },
-    setFocusGestureMode: function (mode) {
-      if (mode !== 'both' && mode !== 'temple' && mode !== 'monocle') return S.focusGestureMode;
-      S.focusGestureMode = mode;
-      broadcast();
-      toast('Focus gesture: ' + (mode === 'both' ? 'Temple Tap + Monocle Ring' : (mode === 'temple' ? 'Temple Tap' : 'Eye Monocle Ring')));
-      return S.focusGestureMode;
-    },
-    getFocusGestureMode: function () { return S.focusGestureMode; },
+    setArmed: function (on) { if (S.hands) Hand.setArmed(typeof on === 'boolean' ? on : !S.armed); return S.armed; },
+    isArmed: function () { return !!(S.hands && S.armed); },
     isPreviewOn: function () { return S.showPreview; },
     isHandsOn: function () { return S.hands; },
     isEyesOn: function () { return S.eyes; },
