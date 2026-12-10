@@ -996,7 +996,7 @@ body.theme-charcoal #reader-2d-text ::selection{
   <button id="btn-pip-collapse" type="button" aria-label="Collapse camera preview">
     <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
   </button>
-  <button id="btn-gesture-arm" type="button" aria-pressed="false" title="Gestures work only when armed. Hold an open palm for 1 s, or click here."><span class="arm-dot"></span><span class="arm-text">Hold palm to arm</span></button>
+  <button id="btn-gesture-arm" type="button" aria-pressed="false" title="Gestures work only when armed. Hold an open palm for 1 s to switch, or click here."><span class="arm-dot"></span><span class="arm-text">Hold palm to arm</span></button>
 </aside>
 
 <!-- Gesture armed light (shown when the camera preview is hidden) -->
@@ -1468,7 +1468,7 @@ body.theme-charcoal #reader-2d-text ::selection{
       ['Mouse and Trackpad', '#c2762b', [['Scroll', 'Glide through pages'], ['Drag', 'Orbit the camera, or pan when zoomed'], ['Click', 'Focus the page under the cursor'], ['Double click', 'Toggle focus zoom']]],
       ['Keyboard', '#4f7a5a', [['Left / Right', 'Turn pages (also J and K)'], ['1 2 3 4', 'Ribbon, Focus, Helix, Desk'], ['C', 'Curved or flat pages'], ['F', 'Cycle paper filters'], ['W', 'Toggle 3D word lift'], ['H', 'Lock the HUD'], ['Space', 'Toggle focus zoom']]],
       ['Touch', '#3f6d9a', [['Swipe', 'Fly between pages with inertia'], ['Pinch', 'Zoom in Focus Stage'], ['Tap', 'Focus a page or wake the HUD'], ['Tilt', 'Parallax with device motion']]],
-      ['Hands', '#9a4f6a', [['Open palm', 'Hold 1 s to arm gestures (green light)'], ['Index tip', 'Glowing pointer follows your finger'], ['Pinch', 'Click, or drag to fly through pages'], ['Temple tap', 'Hold finger at temple to toggle 2D Reader'], ['Palm again', 'Hold 1.5 s to recenter. Idle 8 s disarms']]],
+      ['Hands', '#9a4f6a', [['Open palm', 'Hold 1 s to arm or disarm (green light)'], ['Index tip', 'Glowing pointer follows your finger'], ['Pinch', 'Click, or drag to fly through pages'], ['Temple tap', 'Hold finger at temple to toggle 2D Reader'], ['Two palms', 'Hold both open 1 s to recenter. Idle 10 s disarms']]],
       ['Eyes', '#7a5a9a', [['Right wink', 'Next page'], ['Left wink', 'Previous page'], ['Long blink', 'Toggle Focus Stage and Ribbon']]]
     ];
     let y = 124;
@@ -2106,7 +2106,7 @@ body.theme-charcoal #reader-2d-text ::selection{
       if (kind === 'hand') ensureFaceAnchorForHands();
       if (!S.raf) S.raf = requestAnimationFrame(loop);
       syncPip();
-      toast(kind === 'hand' ? 'Hands on. Hold an open palm for 1 s to arm. Then pinch to click or drag, pinch with two hands to zoom, or hold a finger at your temple to toggle 2D Reader.'
+      toast(kind === 'hand' ? 'Hands on. Hold an open palm for 1 s to arm or disarm. Then pinch to click or drag, pinch with two hands to zoom, or hold a finger at your temple to toggle 2D Reader.'
                             : 'Eyes on: right wink next, left wink previous, long blink focus.');
       return true;
     }).catch(function (err) {
@@ -2134,23 +2134,23 @@ body.theme-charcoal #reader-2d-text ::selection{
     var px = 0, py = 0, pinching = false, pinchStart = null, lastX = 0, lastY = 0, grabbing = false;
     var palmSince = 0, palmCooldown = 0, palmLatch = false, palmRef = null, lostFrames = 0;
     var templeSince = 0, templeCooldown = 0, templeRef = null;
-    var pinchCandSince = 0, lastActive = 0;
+    var pinchCandSince = 0, lastActive = 0, bothSince = 0, bothRef = null;
     var twoHandActive = false, prevZoomDist = 0;
     var PINCH_ON = 0.33, PINCH_OFF = 0.5;
-    var ARM_HOLD = 1000, ARM_IDLE = 8000, RECENTER_HOLD = 1500, TEMPLE_HOLD = 750, PINCH_STABLE = 150;
+    var ARM_HOLD = 1000, ARM_IDLE = 10000, RECENTER_HOLD = 1000, TEMPLE_HOLD = 750, PINCH_STABLE = 150;
 
     function setArmed(on, why) {
       on = !!on;
       if (on === S.armed) return;
       S.armed = on;
       lastActive = now();
-      palmSince = 0; palmRef = null; palmLatch = on; pinchCandSince = 0; templeSince = 0; templeRef = null;
+      palmSince = 0; palmRef = null; palmLatch = true; pinchCandSince = 0; templeSince = 0; templeRef = null;
       if (!on) { if (pinching) release(false); twoHandActive = false; prevZoomDist = 0; }
       syncArm();
       if (why === 'silent') return;
       Audio.playPinchClick();
       if (on) toast('Gestures armed.');
-      else toast(why === 'idle' ? 'Gestures disarmed after 8 s with no gesture. Hold an open palm for 1 s to arm.' : 'Gestures disarmed. Hold an open palm for 1 s to arm.');
+      else toast(why === 'idle' ? 'Gestures disarmed after 10 s with no gesture. Hold an open palm for 1 s to arm.' : 'Gestures disarmed. Hold an open palm for 1 s to arm.');
     }
     function touch() { lastActive = now(); }
     function pointerEl(active, pinch) {
@@ -2252,7 +2252,9 @@ body.theme-charcoal #reader-2d-text ::selection{
       // Disarmed: track the hand, but only an open palm hold can arm.
       if (!S.armed) {
         updatePointer(lm, t);
-        if (isOpenPalm(lm, scale)) {
+        var openNow = isOpenPalm(lm, scale);
+        if (!openNow) palmLatch = false;
+        if (openNow && !palmLatch) {
           var pa = palmHold(lm, scale, ms, ARM_HOLD);
           extras.ring = { x: lm[9].x, y: lm[9].y, prog: pa, color: '#6ee7a8' };
           if (pa >= 1) setArmed(true);
@@ -2262,6 +2264,24 @@ body.theme-charcoal #reader-2d-text ::selection{
         eng('setSpatialPointer', px, py, { active: false, pinching: false, source: 'hand' });
         return;
       }
+
+      // Both palms open and still for 1 s: recenter
+      if (hands.length >= 2 && isOpenPalm(hands[0], scales[0]) && isOpenPalm(hands[1], scales[1])) {
+        if (pinching) release(false);
+        var bc = { x: (hands[0][9].x + hands[1][9].x) * 0.5, y: (hands[0][9].y + hands[1][9].y) * 0.5 };
+        if (!bothSince || !bothRef || dist(bc, bothRef) > scale * 0.45) { bothSince = ms; bothRef = bc; }
+        var pb = clamp((ms - bothSince) / RECENTER_HOLD, 0, 1);
+        extras.ring = { x: bc.x, y: bc.y, prog: pb, color: '#9fc3ff' };
+        touch(); palmSince = 0; palmRef = null; palmLatch = true; pinchCandSince = 0;
+        if (pb >= 1 && ms > palmCooldown) {
+          palmCooldown = ms + 1500; bothSince = ms + 1500;
+          eng('recenter'); eng('wakeHud'); Audio.playPinchClick(); toast('Recentered view.');
+        }
+        pointerEl(false);
+        drawHandsOverlay(hands, [false, false], extras);
+        return;
+      }
+      bothSince = 0; bothRef = null;
 
       // Two-Hand Pinch & Spread Zoom ONLY (visionOS style)
       var mid0 = { x: (hands[0][4].x + hands[0][8].x) * 0.5, y: (hands[0][4].y + hands[0][8].y) * 0.5 };
@@ -2313,7 +2333,7 @@ body.theme-charcoal #reader-2d-text ::selection{
       }
       templeSince = 0; templeRef = null;
 
-      // Single-hand spatial pointer + stable pinch click/drag + open palm recenter
+      // Single-hand spatial pointer + stable pinch click/drag + open palm disarm switch
       updatePointer(lm, t);
       if (!pinching) {
         if (pr < PINCH_ON && !inFaceZone(mid0, freshFace)) {
@@ -2327,12 +2347,9 @@ body.theme-charcoal #reader-2d-text ::selection{
       var palmOpen = !pinching && isOpenPalm(lm, scale);
       if (!palmOpen) palmLatch = false;
       if (palmOpen && !palmLatch) {
-        var pg = palmHold(lm, scale, ms, RECENTER_HOLD);
-        if (pg > 0.15) extras.ring = { x: lm[9].x, y: lm[9].y, prog: pg, color: '#9fc3ff' };
-        if (pg >= 1 && ms > palmCooldown) {
-          palmCooldown = ms + 1500; palmSince = 0; palmRef = null; palmLatch = true; touch();
-          eng('recenter'); eng('wakeHud'); Audio.playPinchClick(); toast('Recentered view.');
-        }
+        var pg = palmHold(lm, scale, ms, ARM_HOLD);
+        if (pg > 0.15) extras.ring = { x: lm[9].x, y: lm[9].y, prog: pg, color: '#ff8a7a' };
+        if (pg >= 1) { setArmed(false); drawHandsOverlay(hands, [false, false], extras); pointerEl(true, false); eng('setSpatialPointer', px, py, { active: false, pinching: false, source: 'hand' }); return; }
       } else { palmSince = 0; palmRef = null; }
       drawHandsOverlay(hands, [pinching, pFlags[1] || false], extras);
       pointerEl(true, pinching);
@@ -2358,7 +2375,7 @@ body.theme-charcoal #reader-2d-text ::selection{
     function reset() {
       if (pinching) release(false);
       twoHandActive = false; prevZoomDist = 0; templeSince = 0; templeRef = null; pinchCandSince = 0;
-      fx.reset(); fy.reset(); zdFilter.reset(); palmSince = 0; palmRef = null; palmLatch = false; lostFrames = 0;
+      fx.reset(); fy.reset(); zdFilter.reset(); palmSince = 0; palmRef = null; palmLatch = false; bothSince = 0; bothRef = null; lostFrames = 0;
       setArmed(false, 'silent');
       pointerEl(false);
       eng('setSpatialPointer', px, py, { active: false, pinching: false, click: false, source: 'hand' });
